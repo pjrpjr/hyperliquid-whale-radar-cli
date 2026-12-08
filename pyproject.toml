@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "hyperliquid-whale-radar-cli"
-version = "1.0.0"
+version = "1.1.0"
 description = "Zero-dependency CLI to track live Hyperliquid Mainnet top-PnL whales, open perp positions, and mirror position sizes."
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 keywords = ["hyperliquid", "whale-tracker", "perpetuals", "crypto-trading", "cli"]
 
@@ -15,5 +16,8 @@ keywords = ["hyperliquid", "whale-tracker", "perpetuals", "crypto-trading", "cli
 hl-whales = "hl_whale_radar:main"
 
 [project.urls]
-Homepage = "https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_whale_cli"
+Homepage = "https://zerobox.fastmesh.dev/app/whale-copy-radar"
 Repository = "https://github.com/pjrpjr/hyperliquid-whale-radar-cli"
+
+[tool.setuptools]
+py-modules = ["hl_whale_radar"]

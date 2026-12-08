@@ -1,0 +1,31 @@
+{
+  "name": "hyperliquid-whale-radar-cli",
+  "version": "1.1.0",
+  "description": "Zero-dependency CLI to track live Hyperliquid Mainnet top-PnL whales, open perp positions, and mirror position sizes.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "hl-whales": "./bin/hl-whales.mjs"
+  },
+  "files": [
+    "bin/",
+    "hl_whale_radar.py",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "hyperliquid",
+    "whale-tracker",
+    "perpetuals",
+    "crypto-trading",
+    "cli"
+  ],
+  "homepage": "https://zerobox.fastmesh.dev/app/whale-copy-radar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pjrpjr/hyperliquid-whale-radar-cli.git"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
