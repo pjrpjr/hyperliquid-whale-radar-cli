@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyperliquid Whale Radar — Live Top-PnL Whales, Open Perps &amp; Mirror Sizer</title>
+  <meta name="description" content="Track live Hyperliquid Mainnet top-PnL whales, inspect real-time BTC, ETH, SOL &amp; HYPE open perp positions &amp; leverage, and auto-size proportional mirror trades for your account.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://pjrpjr.github.io/hyperliquid-whale-radar-cli/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hyperliquid Whale Radar — Live Top-PnL Whales &amp; Mirror Sizer">
+  <meta property="og:description" content="Live Top-5 Hyperliquid Mainnet whales, real-time open perp positions, proportional mirror sizing, and zero-dependency MIT CLI.">
+  <meta property="og:url" content="https://pjrpjr.github.io/hyperliquid-whale-radar-cli/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Hyperliquid Whale Radar — Live Mainnet Top-PnL Whales">
+  <meta name="twitter:description" content="See what top Hyperliquid perp whales are holding right now and calculate exact mirror sizes for your equity.">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Hyperliquid Whale Radar CLI",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "macOS, Windows, Linux",
+    "url": "https://pjrpjr.github.io/hyperliquid-whale-radar-cli/",
+    "downloadUrl": "https://github.com/pjrpjr/hyperliquid-whale-radar-cli",
+    "softwareVersion": "1.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "description": "Free zero-dependency retail trader CLI and live dashboard that tracks Hyperliquid Mainnet top-PnL whales, real-time open perpetual positions, and proportional mirror position sizing."
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #060a0f;
+      --bg-elev: #0c131c;
+      --bg-card: #101924;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hl: rgba(80, 227, 194, 0.36);
+      --text: #eef6f8;
+      --muted: #8ea4b5;
+      --hl: #50e3c2;
+      --green: #10b981;
+      --red: #f43f5e;
+      --radius: 18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 480px at 14% -10%, rgba(80, 227, 194, 0.14), transparent 58%),
+        radial-gradient(740px 440px at 90% 6%, rgba(16, 185, 129, 0.10), transparent 54%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+    .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(6, 10, 15, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 750; font-size: 1rem; letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--hl), #0ea5e9);
+      display: grid; place-items: center; color: #041310; font-weight: 900; font-size: 0.82rem;
+      box-shadow: 0 0 20px rgba(80, 227, 194, 0.35);
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.9rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      padding: 8px 15px; border-radius: 999px; font-weight: 700; font-size: 0.86rem;
+      background: linear-gradient(135deg, var(--hl), #2dd4bf);
+      color: #031512; transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(80, 227, 194, 0.35); }
+    @media (max-width: 680px) { .nav-links .hide-sm { display: none; } }
+
+    /* Hero */
+    .hero { padding: 46px 0 32px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 13px; border-radius: 999px;
+      border: 1px solid var(--border-hl);
+      background: rgba(80, 227, 194, 0.08);
+      color: var(--hl); font-size: 0.77rem; font-weight: 700; letter-spacing: 0.05em;
+      text-transform: uppercase; margin-bottom: 18px;
+    }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--hl);
+      box-shadow: 0 0 10px var(--hl); animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    h1 {
+      font-size: clamp(2.05rem, 4.5vw, 3.35rem);
+      line-height: 1.08; letter-spacing: -0.035em; font-weight: 800;
+      max-width: 820px; margin-bottom: 16px;
+    }
+    .grad-hl {
+      background: linear-gradient(110deg, #dcfff7 0%, var(--hl) 52%, #38bdf8 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-sub {
+      font-size: 1.06rem; color: var(--muted); max-width: 660px; margin-bottom: 24px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 21px; border-radius: 13px; font-weight: 700; font-size: 0.95rem;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.16s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--hl), #2dd4bf);
+      color: #031512; box-shadow: 0 12px 30px rgba(80, 227, 194, 0.26);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(80, 227, 194, 0.4); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06); color: var(--text); border-color: var(--border);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255,255,255,0.22); }
+    .btn-ghost {
+      background: transparent; color: var(--muted); border-color: var(--border); padding: 13px 16px;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.22); }
+
+    /* Live Whale Board */
+    section { padding: 36px 0; }
+    .board-shell {
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 24px; padding: 22px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.52);
+    }
+    .board-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; padding-bottom: 16px; margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .board-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .board-title h2 { font-size: 1.25rem; margin: 0; }
+    .status-pill {
+      font-size: 0.76rem; font-family: var(--mono); color: var(--hl);
+      background: rgba(80, 227, 194, 0.1); border: 1px solid rgba(80, 227, 194, 0.25);
+      padding: 4px 10px; border-radius: 999px;
+    }
+    .sizer-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    }
+    .sizer-label { font-size: 0.82rem; color: var(--muted); font-weight: 650; }
+    .eq-input-wrap {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #070c12; border: 1px solid var(--border-hl); border-radius: 10px;
+      padding: 5px 10px;
+    }
+    .eq-input-wrap span { color: var(--hl); font-family: var(--mono); font-weight: 700; }
+    .eq-input-wrap input {
+      width: 86px; border: 0; background: transparent; color: var(--text);
+      font-family: var(--mono); font-size: 0.9rem; font-weight: 700; outline: none;
+    }
+    .eq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .eq-chip {
+      padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03); color: var(--muted);
+      font-family: var(--mono); font-size: 0.75rem; font-weight: 650; cursor: pointer;
+    }
+    .eq-chip:hover { color: var(--text); border-color: rgba(255,255,255,0.22); }
+    .eq-chip.active { background: rgba(80, 227, 194, 0.15); border-color: var(--border-hl); color: var(--hl); }
+    .refresh-btn {
+      padding: 6px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.05); color: var(--text); font-size: 0.78rem; font-weight: 650;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { border-color: var(--border-hl); color: var(--hl); }
+
+    .whale-list { display: grid; gap: 14px; }
+    .whale-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px;
+      transition: border-color 0.15s ease;
+    }
+    .whale-card:hover { border-color: rgba(80, 227, 194, 0.28); }
+    .whale-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 0.85fr));
+      gap: 12px; align-items: center;
+    }
+    @media (max-width: 760px) {
+      .whale-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .w-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .rank-badge {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: grid; place-items: center; font-family: var(--mono); font-weight: 800; font-size: 0.9rem;
+      background: rgba(80, 227, 194, 0.12); border: 1px solid rgba(80, 227, 194, 0.3); color: var(--hl);
+    }
+    .w-name {
+      font-weight: 750; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .w-addr {
+      font-family: var(--mono); font-size: 0.74rem; color: var(--muted);
+      cursor: pointer; display: inline-block; margin-top: 2px;
+    }
+    .w-addr:hover { color: var(--hl); }
+    .stat-cell small {
+      display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+    }
+    .stat-cell strong { font-size: 0.98rem; }
+    .pos-green { color: #34d399; }
+    .pos-red { color: #fb7185; }
+
+    .positions-wrap {
+      margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .pos-pill {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      padding: 7px 11px; border-radius: 11px;
+      background: #080d14; border: 1px solid var(--border); font-size: 0.8rem;
+    }
+    .side-tag {
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em;
+      padding: 2px 6px; border-radius: 5px; text-transform: uppercase;
+    }
+    .side-long { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .side-short { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+    .mirror-tag {
+      color: var(--hl); font-family: var(--mono); font-size: 0.76rem; font-weight: 700;
+      padding-left: 6px; border-left: 1px solid var(--border);
+    }
+    .flat-note { font-size: 0.82rem; color: var(--muted); font-style: italic; }
+
+    .locked-teaser {
+      margin-top: 16px; padding: 18px 20px; border-radius: 16px;
+      border: 1px dashed var(--border-hl);
+      background: rgba(80, 227, 194, 0.06);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .locked-teaser strong { display: block; font-size: 0.98rem; }
+    .locked-teaser span { font-size: 0.85rem; color: var(--muted); }
+
+    .loading-state {
+      text-align: center; padding: 36px 16px; color: var(--muted); font-size: 0.95rem;
+    }
+
+    /* CLI Panel */
+    .section-head { margin-bottom: 22px; }
+    .section-kicker {
+      font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--hl); margin-bottom: 8px;
+    }
+    h2 { font-size: clamp(1.5rem, 3vw, 2.15rem); letter-spacing: -0.025em; margin-bottom: 8px; }
+    .section-sub { color: var(--muted); max-width: 660px; }
+
+    .cli-panel {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: 22px; padding: 24px;
+    }
+    .cmd-list { display: grid; gap: 12px; }
+    .cmd-card {
+      background: #060a0f; border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .cmd-meta { min-width: 0; flex: 1; }
+    .cmd-label {
+      font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--hl); margin-bottom: 4px;
+    }
+    .cmd-code {
+      font-family: var(--mono); font-size: 0.85rem; color: #e8f5f8;
+      white-space: nowrap; overflow-x: auto; display: block; padding-bottom: 2px;
+    }
+    .copy-btn {
+      flex-shrink: 0; padding: 8px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06); color: var(--text); font-size: 0.8rem; font-weight: 650;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(80, 227, 194, 0.16); border-color: var(--border-hl); color: var(--hl); }
+    .copy-btn.copied { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #6ee7b7; }
+
+    /* Comparison Cards */
+    .comp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    @media (max-width: 720px) { .comp-grid { grid-template-columns: 1fr; } }
+    .comp-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+    }
+    .comp-card.featured {
+      border-color: var(--border-hl);
+      background: linear-gradient(180deg, rgba(80, 227, 194, 0.08), var(--bg-card));
+    }
+    .comp-tag {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px;
+      background: rgba(255,255,255,0.06); color: var(--muted);
+    }
+    .comp-card.featured .comp-tag { background: rgba(80, 227, 194, 0.16); color: var(--hl); }
+    .comp-card h3 { font-size: 1.2rem; margin-bottom: 12px; }
+    .comp-list { list-style: none; display: grid; gap: 10px; margin-bottom: 18px; color: #c7d9e3; font-size: 0.92rem; }
+    .comp-list li { display: flex; gap: 9px; align-items: flex-start; }
+    .chk { color: var(--hl); font-weight: 800; }
+
+    /* Bottom Banner */
+    .cta-banner {
+      margin: 18px 0 54px; border-radius: 26px; padding: 34px 28px;
+      background:
+        radial-gradient(480px 250px at 90% 12%, rgba(56, 189, 248, 0.18), transparent 70%),
+        radial-gradient(500px 250px at 10% 88%, rgba(80, 227, 194, 0.2), transparent 70%),
+        var(--bg-card);
+      border: 1px solid var(--border-hl);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
+    }
+    .cta-banner p { color: var(--muted); max-width: 540px; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 42px;
+      color: var(--muted); font-size: 0.85rem;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px;
+    }
+    footer .links { display: flex; flex-wrap: wrap; gap: 18px; }
+    footer a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top">
+        <span class="brand-mark">HL</span>
+        <span>hyperliquid-whale-radar-cli</span>
+      </a>
+      <nav class="nav-links">
+        <a class="hide-sm" href="#live-whales">Live Top-5 Whales</a>
+        <a class="hide-sm" href="#commands">1-Line CLI</a>
+        <a class="hide-sm" href="#alerts">24/7 Alerts</a>
+        <a class="nav-cta" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">Open Live Radar →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero">
+      <div class="pill"><i class="live-dot"></i> Live Hyperliquid Mainnet Feed • Free MIT Retail Trader Tool</div>
+      <h1>Track Live <span class="grad-hl">Hyperliquid Whales</span> &amp; Size Mirror Perp Trades.</h1>
+      <p class="hero-sub">
+        Watch the top 7-day PnL traders on Hyperliquid Mainnet, inspect their open <strong>BTC, ETH, SOL &amp; HYPE</strong> leverage in real time, and automatically scale exact mirror trade sizes to your own account balance.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">
+          Unlock All 25 Whales &amp; Telegram Alerts →
+        </a>
+        <a class="btn btn-secondary" href="https://huggingface.co/spaces/1111dw/hyperliquid-whale-radar" target="_blank" rel="noopener">
+          Hugging Face Space ↗
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/pjrpjr/hyperliquid-whale-radar-cli" target="_blank" rel="noopener">
+          GitHub MIT Repo
+        </a>
+      </div>
+    </section>
+
+    <section id="live-whales" style="padding-top: 8px;">
+      <div class="board-shell">
+        <div class="board-top">
+          <div class="board-title">
+            <h2>Live Top-5 Hyperliquid Whales (7d PnL)</h2>
+            <span id="feedStatus" class="status-pill">Fetching live feed...</span>
+          </div>
+          <div class="sizer-bar">
+            <span class="sizer-label">Your Equity:</span>
+            <label class="eq-input-wrap" aria-label="Your trading equity in USD">
+              <span>$</span>
+              <input id="equityInput" type="number" min="50" max="10000000" step="100" value="2500">
+            </label>
+            <div class="eq-chips">
+              <button type="button" class="eq-chip" data-eq="500">$500</button>
+              <button type="button" class="eq-chip" data-eq="1000">$1K</button>
+              <button type="button" class="eq-chip active" data-eq="2500">$2.5K</button>
+              <button type="button" class="eq-chip" data-eq="10000">$10K</button>
+            </div>
+            <button id="refreshBtn" type="button" class="refresh-btn">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div id="whaleList" class="whale-list">
+          <div class="loading-state">Loading live Hyperliquid Mainnet leaderboard &amp; open perp positions...</div>
+        </div>
+
+        <div class="locked-teaser">
+          <div>
+            <strong>Whales #6 – #25 + Instant Entry / Flip / Close Alerts</strong>
+            <span>Get real-time Telegram &amp; browser alerts the second a top whale opens, flips, or closes a perp position.</span>
+          </div>
+          <a class="btn btn-primary" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">
+            Unlock Full Whale Radar →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="commands">
+      <div class="section-head">
+        <div class="section-kicker">Zero-Install 1-Liners</div>
+        <h2>Run Hyperliquid Whale Radar Right From Your Terminal</h2>
+        <p class="section-sub">Zero external dependencies, zero wallet connection required. Changing your equity above updates the <code>--my-equity</code> commands automatically.</p>
+      </div>
+
+      <div class="cli-panel">
+        <div class="cmd-list">
+          <div class="cmd-card">
+            <div class="cmd-meta">
+              <div class="cmd-label">Python (uvx • Zero Install — Quick Leaderboard)</div>
+              <code id="cmdQuickUvx" class="cmd-code">uvx --from git+https://github.com/pjrpjr/hyperliquid-whale-radar-cli hl-whales</code>
+            </div>
+            <button type="button" class="copy-btn" data-target="cmdQuickUvx">Copy</button>
+          </div>
+          <div class="cmd-card">
+            <div class="cmd-meta">
+              <div class="cmd-label">Python (uvx • Top 5 Whales + Open Perps + Mirror Sizer)</div>
+              <code id="cmdMirrorUvx" class="cmd-code"></code>
+            </div>
+            <button type="button" class="copy-btn" data-target="cmdMirrorUvx">Copy</button>
+          </div>
+          <div class="cmd-card">
+            <div class="cmd-meta">
+              <div class="cmd-label">Node.js (npx • Zero npm Dependencies)</div>
+              <code id="cmdMirrorNpx" class="cmd-code"></code>
+            </div>
+            <button type="button" class="copy-btn" data-target="cmdMirrorNpx">Copy</button>
+          </div>
+          <div class="cmd-card">
+            <div class="cmd-meta">
+              <div class="cmd-label">Export Live Whale Positions as JSON (npx)</div>
+              <code id="cmdJsonNpx" class="cmd-code">npx github:pjrpjr/hyperliquid-whale-radar-cli --top 10 --positions 3 --json</code>
+            </div>
+            <button type="button" class="copy-btn" data-target="cmdJsonNpx">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="alerts">
+      <div class="section-head">
+        <div class="section-kicker">Trade Faster</div>
+        <h2>Free Terminal CLI vs. 24/7 Whale Copy Radar Web App</h2>
+        <p class="section-sub">Check whale positions anytime with the MIT CLI, or use the companion web app when you want instant entry/flip pings while you sleep.</p>
+      </div>
+
+      <div class="comp-grid">
+        <div class="comp-card">
+          <span class="comp-tag">Free Forever • MIT CLI</span>
+          <h3>Terminal Whale Scanner</h3>
+          <ul class="comp-list">
+            <li><span class="chk">✓</span><span>Pulls live Hyperliquid Mainnet leaderboard &amp; <code>clearinghouseState</code></span></li>
+            <li><span class="chk">✓</span><span>Shows coin, side (LONG/SHORT), leverage &amp; unrealized PnL</span></li>
+            <li><span class="chk">✓</span><span>Calculates proportional mirror USD sizing for your account equity</span></li>
+            <li><span class="chk">✓</span><span>Zero wallet connect, zero private keys, 100% read-only</span></li>
+          </ul>
+          <a class="btn btn-secondary" href="https://github.com/pjrpjr/hyperliquid-whale-radar-cli" target="_blank" rel="noopener">View Source on GitHub →</a>
+        </div>
+
+        <div class="comp-card featured">
+          <span class="comp-tag">Companion Web App</span>
+          <h3>Whale Copy Radar + 24/7 Alerts</h3>
+          <ul class="comp-list">
+            <li><span class="chk">✓</span><span>Live browser radar covering all Top-25 profitable Hyperliquid whales</span></li>
+            <li><span class="chk">✓</span><span>Interactive position mirror calculator with liquidation &amp; ROE stats</span></li>
+            <li><span class="chk">✓</span><span>24/7 Telegram &amp; browser alerts on whale entries, flips &amp; closes</span></li>
+            <li><span class="chk">✓</span><span>Instant access on phone or desktop — zero setup</span></li>
+          </ul>
+          <a class="btn btn-primary" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">Open Whale Copy Radar →</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="cta-banner">
+      <div>
+        <div class="section-kicker">Never Miss a Whale Flip</div>
+        <h2>Watch All 25 Top Whales Live Without Opening a Terminal</h2>
+        <p>Launch the full Whale Copy Radar web app for instant mirror sizing and Telegram alerts, or try the live demo on Hugging Face Spaces.</p>
+      </div>
+      <div class="cta-row" style="margin-bottom: 0;">
+        <a class="btn btn-primary" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">
+          Launch Whale Copy Radar →
+        </a>
+        <a class="btn btn-secondary" href="https://huggingface.co/spaces/1111dw/hyperliquid-whale-radar" target="_blank" rel="noopener">
+          Try Hugging Face Space ↗
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <div><strong>hyperliquid-whale-radar-cli</strong> • Free MIT Open-Source Retail Trading Utility — Not financial advice.</div>
+    <div class="links">
+      <a href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">Whale Copy Radar Web App</a>
+      <a href="https://huggingface.co/spaces/1111dw/hyperliquid-whale-radar" target="_blank" rel="noopener">Hugging Face Space</a>
+      <a href="https://github.com/pjrpjr/hyperliquid-whale-radar-cli" target="_blank" rel="noopener">GitHub Repo (MIT)</a>
+    </div>
+  </footer>
+
+  <script>
+    const LIVE_API = "https://zerobox.fastmesh.dev/api/species/live-data/whale-copy-radar";
+    let cachedWhales = [];
+    let myEquity = 2500;
+
+    const whaleList = document.getElementById("whaleList");
+    const feedStatus = document.getElementById("feedStatus");
+    const equityInput = document.getElementById("equityInput");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const cmdMirrorUvx = document.getElementById("cmdMirrorUvx");
+    const cmdMirrorNpx = document.getElementById("cmdMirrorNpx");
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function fmtCompactUsd(v, signed = false) {
+      const n = Number(v || 0);
+      const abs = Math.abs(n);
+      let body;
+      if (abs >= 1e9) body = (abs / 1e9).toFixed(2) + "B";
+      else if (abs >= 1e6) body = (abs / 1e6).toFixed(2) + "M";
+      else if (abs >= 1e3) body = (abs / 1e3).toFixed(1) + "K";
+      else body = abs.toFixed(2);
+      if (n < 0) return "-$" + body;
+      if (signed && n > 0) return "+$" + body;
+      return "$" + body;
+    }
+
+    function fmtMirrorUsd(v) {
+      const n = Number(v || 0);
+      if (n >= 1000) return "$" + Math.round(n).toLocaleString("en-US");
+      return "$" + n.toFixed(2);
+    }
+
+    function updateCommands() {
+      const eq = Math.max(50, Math.round(myEquity || 2500));
+      cmdMirrorUvx.textContent = `uvx --from git+https://github.com/pjrpjr/hyperliquid-whale-radar-cli hl-whales --top 5 --positions 3 --my-equity ${eq}`;
+      cmdMirrorNpx.textContent = `npx github:pjrpjr/hyperliquid-whale-radar-cli --top 5 --positions 3 --my-equity ${eq}`;
+    }
+
+    function renderWhales() {
+      if (!cachedWhales.length) return;
+      const eq = Math.max(50, Number(myEquity || 2500));
+
+      whaleList.innerHTML = cachedWhales.slice(0, 5).map(w => {
+        const acct = Number(w.account_value_usd || 0);
+        const dayPnl = Number(w.day_pnl_usd || 0);
+        const weekPnl = Number(w.week_pnl_usd || 0);
+        const weekRoi = Number(w.week_roi_pct || 0);
+        const addr = String(w.trader || "");
+        const shortAddr = addr.length >= 12 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+        const positions = Array.isArray(w.open_positions) ? w.open_positions.slice(0, 4) : [];
+
+        const posHtml = positions.length
+          ? positions.map(p => {
+              const side = String(p.side || "").toUpperCase() === "LONG" ? "LONG" : "SHORT";
+              const lev = p.leverage_x ? `${Number(p.leverage_x).toFixed(0)}x` : "";
+              const val = Number(p.position_value_usd || 0);
+              const uPnl = Number(p.unrealized_pnl_usd || 0);
+              const mirrorUsd = acct > 0 ? val * (eq / acct) : 0;
+              return `
+                <span class="pos-pill">
+                  <span class="side-tag ${side === "LONG" ? "side-long" : "side-short"}">${esc(side)}</span>
+                  <strong>${esc(p.coin)}</strong>
+                  <span class="num" style="color:var(--muted);">${esc(lev)}</span>
+                  <span class="num ${uPnl >= 0 ? "pos-green" : "pos-red"}">${fmtCompactUsd(uPnl, true)}</span>
+                  <span class="mirror-tag">Mirror: ${fmtMirrorUsd(mirrorUsd)}</span>
+                </span>
+              `;
+            }).join("")
+          : `<span class="flat-note">Currently flat / cash — no open perp positions right now</span>`;
+
+        return `
+          <article class="whale-card">
+            <div class="whale-head">
+              <div class="w-id">
+                <div class="rank-badge">#${esc(w.rank)}</div>
+                <div style="min-width:0;">
+                  <div class="w-name">${esc(w.display_name || shortAddr)}</div>
+                  <span class="w-addr" title="Click to copy wallet address" data-copy-addr="${esc(addr)}">${esc(shortAddr)} ⧉</span>
+                </div>
+              </div>
+              <div class="stat-cell">
+                <small>Account Equity</small>
+                <strong class="num">${fmtCompactUsd(acct)}</strong>
+              </div>
+              <div class="stat-cell">
+                <small>7d PnL (${weekRoi >= 0 ? "+" : ""}${weekRoi.toFixed(1)}%)</small>
+                <strong class="num ${weekPnl >= 0 ? "pos-green" : "pos-red"}">${fmtCompactUsd(weekPnl, true)}</strong>
+              </div>
+              <div class="stat-cell">
+                <small>24h PnL</small>
+                <strong class="num ${dayPnl >= 0 ? "pos-green" : "pos-red"}">${fmtCompactUsd(dayPnl, true)}</strong>
+              </div>
+            </div>
+            <div class="positions-wrap">${posHtml}</div>
+          </article>
+        `;
+      }).join("");
+
+      whaleList.querySelectorAll("[data-copy-addr]").forEach(el => {
+        el.addEventListener("click", async () => {
+          const full = el.getAttribute("data-copy-addr");
+          if (!full) return;
+          try { await navigator.clipboard.writeText(full); } catch {}
+          const prev = el.textContent;
+          el.textContent = "Wallet copied ✓";
+          setTimeout(() => { el.textContent = prev; }, 1300);
+        });
+      });
+    }
+
+    async function loadLiveWhales() {
+      feedStatus.textContent = "Syncing Mainnet...";
+      refreshBtn.disabled = true;
+      try {
+        const res = await fetch(LIVE_API, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const unlocked = (data.whales || []).filter(w => !w.locked && w.display_name);
+        if (!unlocked.length) throw new Error("Empty leaderboard");
+        cachedWhales = unlocked;
+        const ts = data.fetched_at_utc ? String(data.fetched_at_utc).replace("T", " ").replace("Z", " UTC") : "Live";
+        feedStatus.textContent = "Live • " + ts;
+        renderWhales();
+      } catch (err) {
+        feedStatus.textContent = "Live feed temporarily unreachable";
+        whaleList.innerHTML = `
+          <div class="loading-state">
+            <p style="margin-bottom:14px;">Could not fetch live whale feed from this browser right now.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
+              <button type="button" class="refresh-btn" onclick="loadLiveWhales()">↻ Retry Live Feed</button>
+              <a class="btn btn-primary" style="padding:8px 16px; font-size:0.86rem;" href="https://zerobox.fastmesh.dev/app/whale-copy-radar?ref=gh_pages_whale" target="_blank" rel="noopener">Open Live Whale Radar →</a>
+            </div>
+          </div>
+        `;
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    equityInput.addEventListener("input", () => {
+      myEquity = Math.max(50, Number(equityInput.value) || 2500);
+      document.querySelectorAll(".eq-chip").forEach(c => {
+        c.classList.toggle("active", Number(c.getAttribute("data-eq")) === myEquity);
+      });
+      updateCommands();
+      renderWhales();
+    });
+
+    document.querySelectorAll(".eq-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        myEquity = Number(chip.getAttribute("data-eq"));
+        equityInput.value = String(myEquity);
+        document.querySelectorAll(".eq-chip").forEach(c => c.classList.toggle("active", c === chip));
+        updateCommands();
+        renderWhales();
+      });
+    });
+
+    refreshBtn.addEventListener("click", loadLiveWhales);
+
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const text = document.getElementById(btn.getAttribute("data-target")).textContent.trim();
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          document.execCommand("copy"); document.body.removeChild(ta);
+        }
+        const orig = btn.textContent;
+        btn.textContent = "Copied ✓";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1600);
+      });
+    });
+
+    updateCommands();
+    loadLiveWhales();
+  </script>
+</body>
+</html>
